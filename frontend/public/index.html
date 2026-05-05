@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>KRW ETF 국면 전략</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span>KRW Regime ETF Lab</span>
+          <h1>원화 투자 국면 전략</h1>
+        </div>
+        <div class="status-strip" aria-label="시스템 상태">
+          <div>
+            <span>데이터</span>
+            <strong id="data-source">확인 중</strong>
+          </div>
+          <div>
+            <span>백엔드</span>
+            <strong id="backend-status">확인 중</strong>
+          </div>
+          <div>
+            <span>전략</span>
+            <strong id="strategy-count">0개</strong>
+          </div>
+        </div>
+      </header>
+
+      <section class="app-layout">
+        <aside class="strategy-rail" aria-label="전략 목록">
+          <div class="rail-head">
+            <h2>전략</h2>
+            <button class="ghost-button" id="refresh-button" type="button">새로고침</button>
+          </div>
+          <nav class="strategy-list" id="strategy-list" aria-label="전략 선택"></nav>
+          <div class="rail-actions">
+            <button id="add-strategy-button" type="button">전략 만들기</button>
+            <button class="ghost-button" id="restore-defaults-button" type="button">기본 전략 복원</button>
+            <button class="ghost-button" id="reset-workspace-button" type="button">기본값 초기화</button>
+          </div>
+        </aside>
+
+        <section class="workspace" aria-label="성과와 후보 비교">
+          <section class="decision-strip" aria-label="선택 전략 요약">
+            <div>
+              <span>선택 전략</span>
+              <strong id="plain-strategy-name">-</strong>
+            </div>
+            <div>
+              <span>현재 시장</span>
+              <strong id="plain-regime">-</strong>
+            </div>
+            <div>
+              <span>비교 기준</span>
+              <strong id="plain-next-action">-</strong>
+            </div>
+          </section>
+
+          <section class="metric-strip" id="kpi-row" aria-label="핵심 지표"></section>
+
+          <section class="chart-surface">
+            <div class="chart-head">
+              <div>
+                <span id="visible-period">기간 확인 중</span>
+                <h2>성과 곡선</h2>
+              </div>
+              <div class="chart-actions">
+                <label>
+                  시작
+                  <input id="start-date-input" type="date" />
+                </label>
+                <label>
+                  종료
+                  <input id="end-date-input" type="date" />
+                </label>
+                <button class="ghost-button" id="range-1y" type="button">1년</button>
+                <button class="ghost-button" id="range-3y" type="button">3년</button>
+                <button class="ghost-button" id="period-trump" type="button">Trump 1기</button>
+                <button class="ghost-button" id="period-biden" type="button">Biden</button>
+                <button class="ghost-button" id="period-combined" type="button">2017-2025</button>
+                <button class="ghost-button" id="range-all" type="button">전체</button>
+                <label class="compact-toggle">
+                  <input id="compare-toggle" type="checkbox" checked />
+                  비교선
+                </label>
+                <button class="ghost-button" id="zoom-out-button" type="button">넓게 보기</button>
+                <button id="run-button" type="button">계산</button>
+              </div>
+            </div>
+            <canvas id="equity-chart" width="1400" height="620"></canvas>
+            <div class="regime-guide" aria-label="국면 배경 안내">
+              <span><i class="guide-bull"></i>붉은 배경=상승장</span>
+              <span><i class="guide-bear"></i>파란 배경=하락장</span>
+              <span><i class="guide-flat"></i>배경 없음=횡보장</span>
+            </div>
+            <div class="legend" id="chart-legend" aria-label="그래프 범례"></div>
+          </section>
+
+          <section class="candidate-panel" aria-label="후보 비교">
+            <div class="panel-head">
+              <div>
+                <span>후보</span>
+                <h2>탐색 결과</h2>
+              </div>
+              <button id="arena-button" type="button" onclick="runArena()">후보 계산</button>
+            </div>
+            <div class="arena-controls">
+              <fieldset id="arena-benchmark-list">
+                <legend>기준 전략</legend>
+              </fieldset>
+              <label>
+                탐색 자산
+                <select id="arena-universe-select">
+                  <option value="all">전체 ETF</option>
+                  <option value="custom">직접 선택</option>
+                </select>
+              </label>
+              <label>
+                직접 선택
+                <select id="arena-asset-select" multiple size="4"></select>
+              </label>
+              <fieldset>
+                <legend>자산 수</legend>
+                <label><input type="checkbox" data-arena-asset-count value="1" checked />1</label>
+                <label><input type="checkbox" data-arena-asset-count value="2" checked />2</label>
+                <label><input type="checkbox" data-arena-asset-count value="3" checked />3</label>
+                <label><input type="checkbox" data-arena-asset-count value="4" checked />4</label>
+              </fieldset>
+              <fieldset>
+                <legend>MDD 한도</legend>
+                <label><input type="checkbox" data-arena-mdd-limit value="10" checked />10%</label>
+                <label><input type="checkbox" data-arena-mdd-limit value="15" checked />15%</label>
+                <label><input type="checkbox" data-arena-mdd-limit value="20" checked />20%</label>
+                <label><input type="checkbox" data-arena-mdd-limit value="25" checked />25%</label>
+                <label><input type="checkbox" data-arena-mdd-limit value="30" checked />30%</label>
+              </fieldset>
+              <fieldset>
+                <legend>전환 기간</legend>
+                <label><input type="checkbox" data-arena-duration value="5" checked />5</label>
+                <label><input type="checkbox" data-arena-duration value="10" checked />10</label>
+                <label><input type="checkbox" data-arena-duration value="21" checked />21</label>
+                <label><input type="checkbox" data-arena-duration value="42" checked />42</label>
+                <label><input type="checkbox" data-arena-duration value="63" checked />63</label>
+              </fieldset>
+              <label>
+                후보 수
+                <input id="arena-max-candidates" type="number" value="15000" min="100" max="75000" step="100" />
+              </label>
+              <label class="compact-toggle">
+                <input id="arena-allow-cash" type="checkbox" checked />
+                현금 허용
+              </label>
+            </div>
+            <div id="arena-summary" class="arena-summary"></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th><button class="table-sort" data-arena-sort="beatsBenchmarks" type="button">통과</button></th>
+                    <th><button class="table-sort" data-arena-sort="mddLimitPct" type="button">MDD 한도</button></th>
+                    <th><button class="table-sort" data-arena-sort="afterTaxFinalValueKrw" type="button">세후 금액</button></th>
+                    <th><button class="table-sort" data-arena-sort="benchmarkFinalValueGapKrw" type="button">기준 대비</button></th>
+                    <th><button class="table-sort" data-arena-sort="benchmarkDrawdownGapPct" type="button">최대 하락 개선</button></th>
+                    <th><button class="table-sort" data-arena-sort="sharpe" type="button">Sharpe</button></th>
+                    <th>자산 조합</th>
+                    <th>적용</th>
+                  </tr>
+                </thead>
+                <tbody id="arena-table"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="order-panel" aria-label="오늘 주문 시트">
+            <div class="panel-head">
+              <div>
+                <span>오늘</span>
+                <h2>추천 주문 시트</h2>
+              </div>
+              <button id="order-button" type="button">주문 계산</button>
+            </div>
+            <div class="order-controls">
+              <label>
+                현금 USD
+                <input id="order-cash-usd" type="number" min="0" step="100" value="0" />
+              </label>
+              <label>
+                분할 일수
+                <input id="order-days" type="number" min="1" max="63" step="1" value="5" />
+              </label>
+              <label>
+                YTD 실현손익
+                <input id="order-ytd-pl" type="number" step="10000" value="0" />
+              </label>
+              <label>
+                YTD 배당
+                <input id="order-ytd-dividends" type="number" step="10000" value="0" />
+              </label>
+              <label>
+                YTD 수수료
+                <input id="order-ytd-fees" type="number" min="0" step="1000" value="0" />
+              </label>
+            </div>
+            <div class="table-wrap holdings-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>티커</th>
+                    <th>수량</th>
+                    <th>평단 USD</th>
+                  </tr>
+                </thead>
+                <tbody id="holding-inputs"></tbody>
+              </table>
+            </div>
+            <div id="order-summary" class="arena-summary"></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>매매</th>
+                    <th>티커</th>
+                    <th>수량</th>
+                    <th>금액</th>
+                    <th>수수료</th>
+                    <th>실현손익</th>
+                  </tr>
+                </thead>
+                <tbody id="order-table"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <aside class="inspector" id="strategy-inspector" aria-label="전략 설정">
+          <div class="inspector-head">
+            <div>
+              <span>선택</span>
+              <h2 id="selected-name">-</h2>
+              <p id="selected-description"></p>
+            </div>
+            <div class="button-pair">
+              <button class="ghost-button" id="clone-strategy-button" type="button">복제</button>
+              <button class="ghost-button" id="delete-strategy-button" type="button">삭제</button>
+              <button id="edit-strategy-button" type="button">수정</button>
+            </div>
+          </div>
+
+          <div id="selected-assets" class="asset-chips" aria-label="전략 자산"></div>
+
+          <section class="control-section">
+            <h3>운용 범위</h3>
+            <label>
+              초기 원화
+              <input id="initial-input" type="number" min="0" step="1000" />
+            </label>
+            <label>
+              매달 넣을 돈
+              <input id="salary-input" type="number" min="0" step="100000" />
+            </label>
+          </section>
+
+          <section class="control-section">
+            <h3>시장 조건</h3>
+            <label>
+              방식
+              <select id="rule-mode-select">
+                <option value="buy_hold">Buy & Hold</option>
+                <option value="market_regime_classifier">시장 분류기</option>
+                <option value="condition_builder">조건 빌더</option>
+                <option value="ma_deviation">이동평균 괴리</option>
+                <option value="lookback_return">기간 수익률</option>
+              </select>
+            </label>
+            <label>
+              기준 티커
+              <select id="reference-select"></select>
+            </label>
+            <label class="range-field">
+              <span>관찰 기간 <strong id="lookback-label">60일</strong></span>
+              <input id="lookback-input" type="range" min="5" max="180" step="5" />
+            </label>
+            <div class="threshold-grid" id="simple-rule-controls">
+              <label class="range-field">
+                <span>상승 <strong id="bull-label">3%</strong></span>
+                <input id="bull-input" type="range" min="-10" max="20" step="0.5" />
+              </label>
+              <label class="range-field">
+                <span>하락 <strong id="bear-label">-6%</strong></span>
+                <input id="bear-input" type="range" min="-30" max="5" step="0.5" />
+              </label>
+            </div>
+          </section>
+
+          <section class="control-section formula-section">
+            <h3>국면 공식</h3>
+            <div id="formula-summary" class="formula-summary"></div>
+            <div id="formula-groups" class="formula-groups"></div>
+          </section>
+
+          <section class="control-section">
+            <h3>리밸런싱</h3>
+            <label>
+              주기
+              <select id="rebalance-interval-input">
+                <option value="1">매일</option>
+                <option value="5">5거래일</option>
+                <option value="10">10거래일</option>
+                <option value="21">21거래일</option>
+                <option value="63">63거래일</option>
+              </select>
+            </label>
+            <label>
+              국면 변경
+              <select id="change-policy-select">
+                <option value="restart">새 목표로 전환</option>
+                <option value="finish">진행 후 전환</option>
+                <option value="cancel_to_cash">현금화 후 전환</option>
+              </select>
+            </label>
+            <label class="range-field">
+              <span>매매 강도 <strong id="rebalance-step-label">100%</strong></span>
+              <input id="rebalance-step-input" type="range" min="0.05" max="1" step="0.05" />
+            </label>
+            <label class="range-field">
+              <span>배당세 <strong id="tax-label">15%</strong></span>
+              <input id="tax-input" type="range" min="0" max="0.4" step="0.005" />
+            </label>
+          </section>
+
+          <section class="control-section">
+            <h3>현재 구성</h3>
+            <div id="allocation-list" class="allocation-list"></div>
+          </section>
+
+          <section class="control-section">
+            <h3>시장 판단</h3>
+            <div id="regime-strip" class="regime-strip"></div>
+          </section>
+        </aside>
+      </section>
+    </main>
+
+    <div class="modal-backdrop hidden" id="strategy-modal">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="strategy-modal-title">
+        <div class="modal-head">
+          <div>
+            <span>전략 설계</span>
+            <h2 id="strategy-modal-title">전략 만들기</h2>
+          </div>
+          <button class="ghost-button icon-button" id="close-strategy-modal" type="button" aria-label="닫기">X</button>
+        </div>
+
+        <div class="template-row" aria-label="전략 템플릿">
+          <button data-template="blank" type="button">빈 전략</button>
+          <button data-template="qqq-no-rebalance" type="button">QQQ 100%</button>
+          <button data-template="cash-qqq-market-regime" type="button">현금+QQQ</button>
+          <button data-template="gpiq-spyg-qld-market-regime" type="button">GPIQ+SPYG+QLD</button>
+          <select id="example-template-select" aria-label="예시 전략 불러오기">
+            <option value="">예시 전략 불러오기</option>
+          </select>
+          <button class="ghost-button" data-template="clone" type="button">선택 복제</button>
+        </div>
+
+        <section class="builder-grid">
+          <div class="builder-section">
+            <h3>기본</h3>
+            <label>
+              이름
+              <input id="builder-name" type="text" />
+            </label>
+            <label>
+              시장 조건
+              <select id="builder-rule-mode">
+                <option value="buy_hold">Buy & Hold</option>
+                <option value="market_regime_classifier">시장 분류기</option>
+                <option value="condition_builder">조건 빌더</option>
+                <option value="ma_deviation">이동평균 괴리</option>
+                <option value="lookback_return">기간 수익률</option>
+              </select>
+            </label>
+            <label>
+              기준 티커
+              <select id="builder-reference"></select>
+            </label>
+            <div class="threshold-grid">
+              <label class="simple-rule-field">
+                상승 기준
+                <input id="builder-bull" type="number" min="-10" max="20" step="0.5" />
+              </label>
+              <label class="simple-rule-field">
+                하락 기준
+                <input id="builder-bear" type="number" min="-30" max="5" step="0.5" />
+              </label>
+              <label class="simple-rule-field">
+                관찰 기간
+                <input id="builder-lookback" type="number" min="5" max="180" step="5" />
+              </label>
+              <label id="builder-transition-bulk-field">
+                일괄 전환 기간
+                <input id="builder-transition-duration" type="number" min="1" max="63" step="1" />
+              </label>
+            </div>
+            <button class="ghost-button" id="apply-transition-duration" type="button">전체 전환 기간 일괄 적용</button>
+          </div>
+
+          <div class="builder-section">
+            <h3>자산</h3>
+            <div class="asset-add-row">
+              <select id="builder-asset-select"></select>
+              <button id="add-asset-row" type="button">추가</button>
+            </div>
+            <div id="asset-builder" class="asset-builder"></div>
+          </div>
+
+          <div class="builder-section span-full">
+            <h3>국면별 비중</h3>
+            <div id="allocation-matrix" class="allocation-matrix-wrap"></div>
+          </div>
+
+          <div class="builder-section span-full" id="condition-builder-section">
+            <h3>조건 빌더</h3>
+            <div id="condition-builder" class="condition-builder"></div>
+          </div>
+
+          <div class="builder-section span-full" id="classifier-editor-section">
+            <h3>시장 국면 공식</h3>
+            <div class="formula-tabs" role="tablist">
+              <button data-classifier-tab="terms" type="button">점수 항목</button>
+              <button data-classifier-tab="boundaries" type="button">국면 경계</button>
+              <button data-classifier-tab="adjustments" type="button">강제 보정</button>
+            </div>
+            <div id="classifier-preview" class="formula-preview"></div>
+            <div id="classifier-editor" class="classifier-editor"></div>
+          </div>
+
+          <div class="builder-section span-full" id="transition-builder-section">
+            <h3>전환 규칙</h3>
+            <div id="transition-builder" class="allocation-matrix-wrap transition-builder"></div>
+          </div>
+
+          <div class="builder-section">
+            <h3>현금흐름</h3>
+            <div class="threshold-grid">
+              <label>
+                초기 원화
+                <input id="builder-initial-usd" type="number" min="0" step="1000" />
+              </label>
+              <label>
+                월 납입
+                <input id="builder-monthly-salary" type="number" min="0" step="100000" />
+              </label>
+              <label>
+                납입일
+                <input id="builder-deposit-day" type="number" min="1" max="28" step="1" />
+              </label>
+              <label>
+                배당세
+                <input id="builder-tax-rate" type="number" min="0" max="0.4" step="0.005" />
+              </label>
+            </div>
+            <div class="bonus-head">
+              <span>반복 성과급</span>
+              <div class="button-pair">
+                <button class="ghost-button" id="annual-bonus-button" type="button">매년 12/20</button>
+                <button class="ghost-button" id="add-recurring-bonus-row" type="button">행 추가</button>
+              </div>
+            </div>
+            <div id="recurring-bonus-builder" class="bonus-builder"></div>
+            <div class="bonus-head">
+              <span>일회성 입금</span>
+              <button class="ghost-button" id="add-bonus-row" type="button">행 추가</button>
+            </div>
+            <div id="bonus-builder" class="bonus-builder"></div>
+          </div>
+
+          <div class="builder-section" id="builder-rebalance-section">
+            <h3>리밸런싱</h3>
+            <label>
+              주기
+              <select id="builder-rebalance-interval">
+                <option value="1">매일</option>
+                <option value="5">5거래일</option>
+                <option value="10">10거래일</option>
+                <option value="21">21거래일</option>
+                <option value="63">63거래일</option>
+              </select>
+            </label>
+            <label>
+              국면 변경
+              <select id="builder-change-policy">
+                <option value="restart">새 목표로 전환</option>
+                <option value="finish">진행 후 전환</option>
+                <option value="cancel_to_cash">현금화 후 전환</option>
+              </select>
+            </label>
+            <label class="range-field">
+              <span>매매 강도 <strong id="builder-step-label">100%</strong></span>
+              <input id="builder-rebalance-step" type="range" min="0.05" max="1" step="0.05" />
+            </label>
+          </div>
+        </section>
+
+        <div class="modal-footer">
+          <span id="strategy-error" class="error-text"></span>
+          <button id="save-strategy-button" type="button">저장</button>
+        </div>
+      </section>
+    </div>
+
+    <script src="/app.js"></script>
+  </body>
+</html>

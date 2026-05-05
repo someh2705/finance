@@ -1,0 +1,16 @@
+{
+  "name": "finance-backtest-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "KRW-funded ETF regime strategy backtest UI with a Go simulation backend and Python yfinance ingestion.",
+  "scripts": {
+    "dev": "node tools/dev.js",
+    "backend": "node tools/go.js run ./backend",
+    "frontend": "node frontend/server.js",
+    "test": "node tools/go.js test ./backend",
+    "build:backend": "node tools/go.js build -o .runtime/finance-backend.exe ./backend"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
